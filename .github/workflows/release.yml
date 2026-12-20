@@ -1,0 +1,155 @@
+name: Build and release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag to create or update
+        required: true
+        default: v1.0.0
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+
+      - name: Resolve release version
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RELEASE_VERSION="${{ inputs.version }}"
+          else
+            RELEASE_VERSION="${{ github.ref_name }}"
+          fi
+          BUILD_NAME="${RELEASE_VERSION#v}"
+          if ! [[ "$BUILD_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            echo "Version must look like v1.0.0"
+            exit 1
+          fi
+          echo "RELEASE_VERSION=$RELEASE_VERSION" >> "$GITHUB_ENV"
+          echo "BUILD_NAME=$BUILD_NAME" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=${GITHUB_RUN_NUMBER:-1}" >> "$GITHUB_ENV"
+
+      - name: Prepare upload keystore
+        shell: bash
+        env:
+          PROVIDED_KEYSTORE_BASE64: ${{ secrets.CF_WATCH_KEYSTORE_BASE64 }}
+          PROVIDED_STORE_PASSWORD: ${{ secrets.CF_WATCH_STORE_PASSWORD }}
+          PROVIDED_KEY_ALIAS: ${{ secrets.CF_WATCH_KEY_ALIAS }}
+          PROVIDED_KEY_PASSWORD: ${{ secrets.CF_WATCH_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/signing"
+          chmod 700 "$RUNNER_TEMP/signing"
+          if [ -n "$PROVIDED_KEYSTORE_BASE64" ]; then
+            test -n "$PROVIDED_STORE_PASSWORD"
+            test -n "$PROVIDED_KEY_PASSWORD"
+            printf '%s' "$PROVIDED_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/signing/upload.keystore"
+            printf '%s' "$PROVIDED_STORE_PASSWORD" > "$RUNNER_TEMP/signing/store_password"
+            printf '%s' "${PROVIDED_KEY_ALIAS:-cf-watch-dns}" > "$RUNNER_TEMP/signing/key_alias"
+            printf '%s' "$PROVIDED_KEY_PASSWORD" > "$RUNNER_TEMP/signing/key_password"
+          else
+            echo 'No signing secrets configured; generating a one-run signing key.'
+            openssl rand -hex 32 > "$RUNNER_TEMP/signing/store_password"
+            openssl rand -hex 32 > "$RUNNER_TEMP/signing/key_password"
+            printf 'cf-watch-dns' > "$RUNNER_TEMP/signing/key_alias"
+            keytool -genkeypair \
+              -keystore "$RUNNER_TEMP/signing/upload.keystore" \
+              -alias cf-watch-dns \
+              -keyalg RSA -keysize 4096 -validity 3650 -storetype JKS \
+              -storepass "$(cat "$RUNNER_TEMP/signing/store_password")" \
+              -keypass "$(cat "$RUNNER_TEMP/signing/key_password")" \
+              -dname "CN=CF Watch DNS CI" >/dev/null 2>&1
+          fi
+          chmod 600 "$RUNNER_TEMP/signing"/*
+
+      - name: Analyze and test
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build signed universal APK
+        run: |
+          set -euo pipefail
+          export CF_WATCH_KEYSTORE="$RUNNER_TEMP/signing/upload.keystore"
+          export CF_WATCH_STORE_PASSWORD="$(cat "$RUNNER_TEMP/signing/store_password")"
+          export CF_WATCH_KEY_ALIAS="$(cat "$RUNNER_TEMP/signing/key_alias")"
+          export CF_WATCH_KEY_PASSWORD="$(cat "$RUNNER_TEMP/signing/key_password")"
+          flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" --target-platform=android-arm --target-platform=android-arm64 --obfuscate --split-debug-info=build/symbols
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/CFWatchDNS-${RELEASE_VERSION}-arm-universal.apk"
+
+      - name: Build signed split APKs
+        run: |
+          set -euo pipefail
+          export CF_WATCH_KEYSTORE="$RUNNER_TEMP/signing/upload.keystore"
+          export CF_WATCH_STORE_PASSWORD="$(cat "$RUNNER_TEMP/signing/store_password")"
+          export CF_WATCH_KEY_ALIAS="$(cat "$RUNNER_TEMP/signing/key_alias")"
+          export CF_WATCH_KEY_PASSWORD="$(cat "$RUNNER_TEMP/signing/key_password")"
+          flutter build apk --release --split-per-abi --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" --target-platform=android-arm --target-platform=android-arm64 --obfuscate --split-debug-info=build/symbols
+          for abi in armeabi-v7a arm64-v8a; do
+            if [ -f "build/app/outputs/flutter-apk/app-${abi}-release.apk" ]; then
+              cp "build/app/outputs/flutter-apk/app-${abi}-release.apk" "dist/CFWatchDNS-${RELEASE_VERSION}-${abi}.apk"
+            fi
+          done
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          ls -lh dist
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cf-watch-dns-apks
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_VERSION }}
+          name: CF Watch DNS ${{ env.RELEASE_VERSION }}
+          generate_release_notes: true
+          make_latest: true
+          files: dist/*
+          body: |
+            ## 安装建议
+
+            - 大多数手表：优先下载 `arm64-v8a`
+            - 老旧的 32 位 ARM 手表：下载 `armeabi-v7a`
+            - 不确定设备架构：下载 `arm-universal`
+
+            最低支持 Android 8.0（API 26）。
