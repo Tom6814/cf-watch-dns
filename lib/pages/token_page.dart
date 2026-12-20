@@ -54,6 +54,7 @@ class _TokenPageState extends State<TokenPage> {
     final api = CloudflareApi(token);
     try {
       await api.verifyToken();
+      await api.verifyZoneReadAccess();
       if (!mounted) return;
       widget.onTokenAccepted(token);
     } catch (error) {
@@ -155,7 +156,7 @@ class _TokenPageState extends State<TokenPage> {
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '需 Zone DNS Read/Edit；Token 仅存本机。',
+                    '需 Zone Read + DNS Read/Edit；仅存本机。',
                     style: TextStyle(
                       color: WatchColors.muted,
                       fontSize: 13.5,

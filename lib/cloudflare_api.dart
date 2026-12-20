@@ -31,6 +31,15 @@ class CloudflareApi {
     return true;
   }
 
+  Future<void> verifyZoneReadAccess() async {
+    await _request(
+      'GET',
+      '/zones',
+      queryParameters: {'per_page': '1'},
+      envelope: true,
+    );
+  }
+
   Future<List<CfZone>> listZones() async {
     return _paged<CfZone>(
       '/zones',
@@ -193,7 +202,7 @@ class CloudflareApi {
     }
     if (messages.isNotEmpty) return messages.join('；');
     if (statusCode == 401 || statusCode == 403) {
-      return 'Token 无效或缺少 Zone DNS 权限';
+      return 'Token 无效或缺少 Zone/DNS 权限';
     }
     if (statusCode == 429) return '请求过于频繁，请稍后再试';
     return 'Cloudflare 请求失败（HTTP $statusCode）';

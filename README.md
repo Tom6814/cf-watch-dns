@@ -95,8 +95,9 @@ flutter build apk --debug -t lib/main_preview.dart
 
 建议创建最小权限 API Token：
 
+- Zone → Zone → Read（用于列出域名）
 - Zone → DNS → Read
-- Zone → DNS → Edit
+- Zone → DNS → Edit（Cloudflare 权限摘要中常显示为 DNS Write）
 - 可按需要限定到指定 Zone
 
 不要把 Token 写入源码、Issue、PR 或 CI 日志。

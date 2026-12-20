@@ -32,6 +32,20 @@ void main() {
     expect(zones.map((zone) => zone.name), ['example1.com', 'example2.com']);
   });
 
+  test('checks zone read access with a single lightweight result', () async {
+    final client = MockClient((request) async {
+      expect(request.url.path, '/client/v4/zones');
+      expect(request.url.queryParameters['per_page'], '1');
+      return http.Response(
+        jsonEncode({'success': true, 'errors': [], 'result': []}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+
+    await CloudflareApi('test-token', client: client).verifyZoneReadAccess();
+  });
+
   test('parses Cloudflare error messages', () async {
     final client = MockClient((request) async {
       return http.Response(
