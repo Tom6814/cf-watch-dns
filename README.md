@@ -6,13 +6,13 @@
 
 - Cloudflare API Token 粘贴登录与校验
 - Token 仅写入本机 Android 安全存储，不硬编码、不上传第三方
-- 域名（Zone）列表、搜索、刷新
-- DNS 记录列表、搜索、按类型筛选
+- 域名（Zone）列表、搜索、刷新，长按复制域名
+- DNS 记录列表、搜索、按类型筛选，长按复制记录域名
 - 添加、修改、删除 DNS 记录
 - 一键切换小黄云代理（Proxied / DNS only）
 - 支持 A、AAAA、CNAME、TXT、MX、NS、SRV、CAA
 - 支持 TTL、MX/SRV 优先级、SRV weight/port/target、CAA flags/tag/value、备注
-- 左滑返回，也支持从屏幕左边缘右滑返回
+- 使用系统/实体返回键与页面返回按钮，不拦截滑动手势
 - Android 8.0（API 26）及以上
 
 ## 设计约束

@@ -322,7 +322,9 @@ String? validateRecordInput(DnsRecordInput input) {
       if (input.content.trim().isEmpty) return '请填写记录内容';
   }
 
-  if (!ttlChoices.contains(input.ttl)) return '请选择有效 TTL';
+  if (input.ttl != 1 && (input.ttl < 30 || input.ttl > 86400)) {
+    return 'TTL 需在 30-86400 秒之间';
+  }
   if (input.canBeProxied && input.proxied && input.ttl != 1) {
     return '开启小黄云代理时 TTL 必须为自动';
   }

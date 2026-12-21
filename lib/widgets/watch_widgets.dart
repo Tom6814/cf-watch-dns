@@ -28,102 +28,67 @@ class WatchScaffold extends StatelessWidget {
     final horizontalPadding = width < 320 ? 14.0 : 22.0;
     final compact = width < 320;
     final verticalPadding = compact ? 10.0 : 18.0;
-    return SwipeBack(
-      child: Scaffold(
-        resizeToAvoidBottomInset: true,
-        body: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              horizontalPadding,
-              verticalPadding,
-              horizontalPadding,
-              verticalPadding,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    if (showBack && canPop) ...[
-                      WatchIconButton(
-                        icon: Icons.arrow_back_rounded,
-                        tooltip: '返回',
-                        onPressed: () => Navigator.of(context).maybePop(),
-                      ),
-                      const SizedBox(width: 10),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      body: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            verticalPadding,
+            horizontalPadding,
+            verticalPadding,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (showBack && canPop) ...[
+                    WatchIconButton(
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: '返回',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(fontSize: compact ? 22 : null),
+                        ),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 3),
                           Text(
-                            title,
+                            subtitle!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(fontSize: compact ? 22 : null),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(fontSize: compact ? 14 : null),
                           ),
-                          if (subtitle != null) ...[
-                            const SizedBox(height: 3),
-                            Text(
-                              subtitle!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(fontSize: compact ? 14 : null),
-                            ),
-                          ],
                         ],
-                      ),
+                      ],
                     ),
-                    ...actions,
-                  ],
-                ),
-                SizedBox(height: compact ? 10 : 16),
-                Expanded(child: child),
-                if (bottom != null && !keyboardOpen) ...[
-                  SizedBox(height: compact ? 8 : 12),
-                  bottom!,
+                  ),
+                  ...actions,
                 ],
+              ),
+              SizedBox(height: compact ? 10 : 16),
+              Expanded(child: child),
+              if (bottom != null && !keyboardOpen) ...[
+                SizedBox(height: compact ? 8 : 12),
+                bottom!,
               ],
-            ),
+            ],
           ),
         ),
       ),
-    );
-  }
-}
-
-class SwipeBack extends StatefulWidget {
-  const SwipeBack({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  State<SwipeBack> createState() => _SwipeBackState();
-}
-
-class _SwipeBackState extends State<SwipeBack> {
-  double? _startX;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onHorizontalDragStart: (details) => _startX = details.globalPosition.dx,
-      onHorizontalDragEnd: (details) {
-        final velocity = details.primaryVelocity ?? 0;
-        final startX = _startX ?? 999;
-        final leftSwipe = velocity < -430;
-        final leftEdgeRightSwipe = velocity > 650 && startX < 48;
-        if ((leftSwipe || leftEdgeRightSwipe) &&
-            Navigator.of(context).canPop()) {
-          Navigator.of(context).maybePop();
-        }
-        _startX = null;
-      },
-      child: widget.child,
     );
   }
 }
@@ -292,11 +257,13 @@ class WatchCard extends StatelessWidget {
     super.key,
     required this.child,
     this.onTap,
+    this.onLongPress,
     this.padding = const EdgeInsets.all(16),
   });
 
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final EdgeInsetsGeometry padding;
 
   @override
@@ -310,6 +277,7 @@ class WatchCard extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(23),
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Padding(padding: padding, child: child),
       ),
     );

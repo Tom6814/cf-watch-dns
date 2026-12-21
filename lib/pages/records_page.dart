@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../cloudflare_api.dart';
 import '../models.dart';
@@ -88,6 +89,11 @@ class _RecordsPageState extends State<RecordsPage> {
           record.displayContent.toLowerCase().contains(query) ||
           (record.comment ?? '').toLowerCase().contains(query);
     }).toList();
+  }
+
+  Future<void> _copyRecordName(DnsRecord record) async {
+    await Clipboard.setData(ClipboardData(text: record.name));
+    if (mounted) showWatchMessage(context, '已复制记录域名');
   }
 
   Future<void> _openForm([DnsRecord? record]) async {
@@ -253,6 +259,7 @@ class _RecordsPageState extends State<RecordsPage> {
               zoneName: widget.zone.name,
               busy: _busyRecordIds.contains(record.id),
               onTap: () => _openForm(record),
+              onLongPress: () => _copyRecordName(record),
               onDelete: () => _delete(record),
               onToggleProxied: record.proxiable
                   ? () => _toggleProxied(record)
@@ -315,6 +322,7 @@ class _RecordCard extends StatelessWidget {
     required this.zoneName,
     required this.busy,
     required this.onTap,
+    required this.onLongPress,
     required this.onDelete,
     this.onToggleProxied,
   });
@@ -323,6 +331,7 @@ class _RecordCard extends StatelessWidget {
   final String zoneName;
   final bool busy;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
   final VoidCallback onDelete;
   final VoidCallback? onToggleProxied;
 
@@ -334,6 +343,7 @@ class _RecordCard extends StatelessWidget {
       opacity: busy ? 0.55 : 1,
       child: WatchCard(
         onTap: busy ? null : onTap,
+        onLongPress: busy ? null : onLongPress,
         padding: const EdgeInsets.all(13),
         child: LayoutBuilder(
           builder: (context, constraints) {

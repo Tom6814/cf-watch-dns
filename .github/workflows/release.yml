@@ -6,7 +6,7 @@ on:
       version:
         description: Release tag to create or update
         required: true
-        default: v1.0.0
+        default: v1.0.1
   push:
     tags:
       - 'v*'
@@ -150,4 +150,4 @@ jobs:
             - 老旧的 32 位 ARM 手表：下载 `armeabi-v7a`
             - 不确定设备架构：下载 `arm-universal`
 
-            最低支持 Android 8.0（API 26）。
+            最低支持 Android 8.0（API 26）。若覆盖安装提示签名不一致，请先卸载旧版（会清除本机 Token）。

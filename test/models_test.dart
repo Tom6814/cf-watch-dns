@@ -141,6 +141,19 @@ void main() {
       expect(error, contains('TTL'));
     });
 
+    test('accepts enterprise TTL 30 but rejects out-of-range TTL', () {
+      DnsRecordInput inputFor(int ttl) => DnsRecordInput(
+        type: 'A',
+        name: 'example.com',
+        content: '203.0.113.10',
+        ttl: ttl,
+      );
+
+      expect(validateRecordInput(inputFor(30)), isNull);
+      expect(validateRecordInput(inputFor(29)), contains('TTL'));
+      expect(validateRecordInput(inputFor(86401)), contains('TTL'));
+    });
+
     test('rejects missing MX priority', () {
       final error = validateRecordInput(
         DnsRecordInput(

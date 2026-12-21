@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../cloudflare_api.dart';
 import '../models.dart';
@@ -63,6 +64,11 @@ class _ZonesPageState extends State<ZonesPage> {
     return _zones
         .where((zone) => zone.name.toLowerCase().contains(query))
         .toList();
+  }
+
+  Future<void> _copyZoneName(CfZone zone) async {
+    await Clipboard.setData(ClipboardData(text: zone.name));
+    if (mounted) showWatchMessage(context, '已复制域名');
   }
 
   Future<void> _signOut() async {
@@ -148,6 +154,7 @@ class _ZonesPageState extends State<ZonesPage> {
                       itemBuilder: (context, index) {
                         final zone = zones[index];
                         return WatchCard(
+                          onLongPress: () => _copyZoneName(zone),
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(

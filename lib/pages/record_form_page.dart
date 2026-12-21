@@ -178,6 +178,7 @@ class _RecordFormPageState extends State<RecordFormPage> {
   Widget build(BuildContext context) {
     final ttlLocked = _canProxy && _proxied;
     final compact = MediaQuery.sizeOf(context).width < 320;
+    final ttlOptions = {...ttlChoices, _ttl}.toList()..sort();
     return WatchScaffold(
       title: _editing ? '编辑记录' : '添加记录',
       subtitle: widget.zone.name,
@@ -306,10 +307,10 @@ class _RecordFormPageState extends State<RecordFormPage> {
                   height: compact ? 36 : 43,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    itemCount: ttlChoices.length,
+                    itemCount: ttlOptions.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (context, index) {
-                      final value = ttlChoices[index];
+                      final value = ttlOptions[index];
                       final selected = value == _ttl;
                       return Material(
                         color: selected
